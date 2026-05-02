@@ -44,30 +44,24 @@
 
 <script>
 // ============================================================================
-// 1. CONFIGURACIÓN DE FIREBASE
+// 1. CONFIGURACIÓN DE FIREBASE (CORREGIDO)
 // ============================================================================
-const firebaseConfig = {
-    apiKey: "AIzaSyC6MnO-3usInYc8syx-hhDnasIUG8fQuWQ",
-    authDomain: "minijuego2p.firebaseapp.com",
-    databaseURL: "https://minijuego2p-default-rtdb.firebaseio.com",
-    projectId: "minijuego2p",
-    storageBucket: "minijuego2p.firebasestorage.app",
-    messagingSenderId: "727550016677",
-    appId: "1:727550016677:web:fc4a8172db1a187339614c",
-    measurementId: "G-69540F16XJ"
-};
-
 let db;
 let gameRef;
-let myPlayerId = Math.random().toString(36).substr(2, 9); // ID único para este jugador
+let myPlayerId = Math.random().toString(36).substr(2, 9);
 let isMyTurn = false;
+let isFirebaseReady = false;
 
 try {
     firebase.initializeApp(firebaseConfig);
     db = firebase.database();
     gameRef = db.ref('gameState');
     
-    // --- LÓGICA DE INICIALIZACIÓN CORREGIDA ---
+    // Verificamos que gameRef exista antes de continuar
+    if (!gameRef) {
+        throw new Error("gameRef no se pudo inicializar");
+    }
+
     // Intentamos leer los datos actuales
     gameRef.once('value').then((snapshot) => {
         const data = snapshot.val();
@@ -79,10 +73,11 @@ try {
                 p1: { x: -5, z: -5, color: "Cyan" },
                 p2: { x: 5, z: 5, color: "Magenta" },
                 ball: { x: 0, y: 0.8, z: 0, vx: 0, vy: 0, vz: 0 },
-                players: {} // Para rastrear quién es quién
+                players: {}
             };
             gameRef.set(initialState).then(() => {
                 console.log("✅ Base de datos inicializada correctamente.");
+                isFirebaseReady = true;
                 startGame();
             }).catch(err => {
                 console.error("❌ Error al escribir en BD:", err);
@@ -91,23 +86,36 @@ try {
             });
         } else {
             console.log("✅ Datos existentes encontrados.");
+            isFirebaseReady = true;
             startGame();
         }
     }).catch(err => {
         console.error("❌ Error al leer BD:", err);
-        document.getElementById('loading').innerText = "Error de conexión.";
+        document.getElementById('loading').innerText = "Error de conexión: " + err.message;
     });
 
 } catch (e) {
     console.error("❌ Error Firebase inicial:", e);
-    document.getElementById('loading').innerText = "Error config.";
+    document.getElementById('loading').innerText = "Error config: " + e.message;
 }
 
 function startGame() {
+    // Doble comprobación de seguridad
+    if (!isFirebaseReady || !gameRef) {
+        console.error("⚠️ Intento de iniciar juego antes de que Firebase estuviera listo.");
+        return;
+    }
+
     document.getElementById('loading').style.display = 'none';
     document.getElementById('score-board').innerText = "✅ Juega con tu amigo!";
+    
+    // Inicializamos Three.js
     initThreeJS();
+    
+    // Inicia los listeners de Firebase
     startListeners();
+    
+    // Inicia el bucle del juego
     gameLoop();
 }
 
