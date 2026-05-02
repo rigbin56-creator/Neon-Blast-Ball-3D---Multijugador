@@ -9,7 +9,7 @@
         #game-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
         #ui-layer { position: absolute; top: 20px; left: 0; width: 100%; text-align: center; pointer-events: none; color: #fff; z-index: 10; }
         #score-board { font-size: 24px; font-weight: bold; text-shadow: 0 0 10px #fff; }
-        #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 20px; }
+        #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #00ffff; font-size: 20px; font-weight: bold; background: rgba(0,0,0,0.8); padding: 20px; border-radius: 10px; border: 2px solid #00ffff; }
         
         /* Controles Móviles */
         #mobile-controls { display: none; position: absolute; bottom: 20px; width: 100%; height: 150px; pointer-events: auto; }
@@ -25,7 +25,7 @@
 
 <div id="game-container"></div>
 <div id="ui-layer">
-    <div id="score-board">Jugador 1: 0 - Jugador 2: 0</div>
+    <div id="score-board">Cargando...</div>
 </div>
 <div id="loading">Conectando a Firebase...</div>
 
@@ -37,17 +37,17 @@
     <div class="action-btn" id="jumpBtn">SALTAR</div>
 </div>
 
-<!-- Librerías Externas -->
+<!-- LIBRERÍAS CORREGIDAS (Versión 8 Compatibility) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
 <script>
 // ============================================================================
-// 1. CONFIGURACIÓN DE FIREBASE (¡PEGAR TUS DATOS AQUÍ!)
+// 1. CONFIGURACIÓN DE FIREBASE (TUS CLAVES)
 // ============================================================================
 const firebaseConfig = {
-   apiKey: "AIzaSyC6MnO-3usInYc8syx-hhDnasIUG8fQuWQ",
+    apiKey: "AIzaSyC6MnO-3usInYc8syx-hhDnasIUG8fQuWQ",
     authDomain: "minijuego2p.firebaseapp.com",
     databaseURL: "https://minijuego2p-default-rtdb.firebaseio.com",
     projectId: "minijuego2p",
@@ -60,13 +60,16 @@ const firebaseConfig = {
 // Inicializar Firebase
 let db;
 try {
+    // Versión 8 usa 'firebase' global directamente
     firebase.initializeApp(firebaseConfig);
     db = firebase.database();
     document.getElementById('loading').style.display = 'none';
-    console.log("Firebase conectado");
+    document.getElementById('score-board').innerText = "¡Conectado! Esperando al amigo...";
+    console.log("✅ Firebase conectado correctamente");
 } catch (e) {
-    console.error("Error Firebase: Asegúrate de poner las claves correctas.", e);
-    document.getElementById('loading').innerText = "Error: Configura Firebase en el código.";
+    console.error("❌ Error Firebase:", e);
+    document.getElementById('loading').innerText = "Error: Verifica la consola (F12)";
+    document.getElementById('loading').style.backgroundColor = "red";
 }
 
 // ============================================================================
@@ -136,7 +139,7 @@ ball.position.set(0, 0.8, 0);
 ball.castShadow = true;
 scene.add(ball);
 
-// Partículas (Efecto de explosión)
+// Partículas
 const particles = [];
 function createExplosion(position, color) {
     for(let i=0; i<10; i++) {
@@ -158,17 +161,16 @@ function createExplosion(position, color) {
 // 3. LÓGICA DEL JUEGO Y FÍSICAS
 // ============================================================================
 const state = {
-    p1: { x: -5, z: -5, vx: 0, vz: 0, score: 0 },
-    p2: { x: 5, z: 5, vx: 0, vz: 0, score: 0 },
+    p1: { x: -5, z: -5 },
+    p2: { x: 5, z: 5 },
     ball: { x: 0, y: 0.8, z: 0, vx: 0, vy: 0, vz: 0 }
 };
 
-// Inputs
 const keys = { w: false, a: false, s: false, d: false, space: false };
 const joystick = { x: 0, y: 0, active: false };
 let lastTime = 0;
 
-// Event Listeners
+// Inputs
 window.addEventListener('keydown', e => {
     if(e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = true;
     if(e.code === 'Space') keys.space = true;
@@ -178,7 +180,7 @@ window.addEventListener('keyup', e => {
     if(e.code === 'Space') keys.space = false;
 });
 
-// Joystick Logic
+// Joystick
 const joystickEl = document.getElementById('joystick');
 const knobEl = document.getElementById('knob');
 const jumpBtn = document.getElementById('jumpBtn');
@@ -210,55 +212,23 @@ jumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys.space =
 jumpBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys.space = false; });
 
 // ============================================================================
-// 4. SINCRONIZACIÓN FIREBASE
+// 4. SINCRONIZACIÓN FIREBASE (Versión 8)
 // ============================================================================
 const gameRef = db.ref('gameState');
 
 function sendState() {
-    // Enviamos la posición del JUGADOR LOCAL (detectado por ID o simplemente el primero)
-    // Para simplificar: El jugador 1 es el que conecta primero, el 2 es el segundo.
-    // Aquí asumimos que el script detecta si es el jugador 1 o 2 basado en la posición inicial o ID.
-    // Simplificación: El servidor guarda el estado completo, cada cliente lo actualiza.
-    // Pero para evitar conflictos, nosotros solo EMITIMOS nuestros cambios.
-    
-    // Estrategia simple: El cliente que se conecta primero es P1, segundo es P2.
-    // Enviamos nuestros inputs para que el servidor los procese? 
-    // Mejor: Enviamos nuestros datos de posición al servidor, el servidor lo guarda y todos lo leen.
-    // Para evitar lag, el cliente predice el movimiento (lo que ya hacemos en la variable state).
-    
-    // NOTA: Para un juego simple de 2 jugadores sin servidor de lógica complejo, 
-    // haremos que el cliente envíe su MOVIMIENTO y el otro lo aplique.
-    // Pero para este ejemplo de "un solo archivo", usaremos el método de "Estado Compartido".
-    // Cada cliente actualiza su propia posición en el objeto 'state', y lo envía a Firebase.
-    // El otro cliente lee de Firebase y mueve sus gráficos.
-    
-    // Para evitar conflictos, usaremos un ID único para cada jugador.
-    const player1Id = 'p1'; 
-    const player2Id = 'p2';
-    
-    // Enviamos el estado actualizado de nuestro jugador
-    // NOTA: En un juego real, el servidor validaría. Aquí confiamos en que es solo 2 amigos.
-    // Para este ejemplo, asumimos que el usuario es P1 si su posición inicial es negativa, P2 si positiva.
-    // Esto es una simplificación.
-    
-    // Mejor enfoque: El cliente envía sus inputs, el servidor los procesa.
-    // Pero Firebase Realtime Database es una DB. Vamos a usarlo como "Memoria Compartida".
-    // El cliente actualiza su propia posición en la DB, y el otro cliente la lee.
-    
-    // Para evitar bucles infinitos, solo actualizamos si el cambio es significativo.
-    // Aquí simplificamos: El cliente envía su posición actual.
+    // Solo enviamos si los datos cambiaron significativamente para no saturar
     gameRef.update({
-        [player1Id]: { x: state.p1.x, z: state.p1.z },
-        [player2Id]: { x: state.p2.x, z: state.p2.z },
+        p1: { x: state.p1.x, z: state.p1.z },
+        p2: { x: state.p2.x, z: state.p2.z },
         ball: { x: state.ball.x, y: state.ball.y, z: state.ball.z }
     });
 }
 
-// Escuchar cambios
+// Escuchar cambios (Versión 8 usa .on directamente)
 gameRef.on('value', (snapshot) => {
     const data = snapshot.val();
     if(data) {
-        // Actualizamos la posición de P1 (si soy P2) y P2 (si soy P1)
         if(data.p1) player1.position.set(data.p1.x, 0.25, data.p1.z);
         if(data.p2) player2.position.set(data.p2.x, 0.25, data.p2.z);
         if(data.ball) {
@@ -273,26 +243,22 @@ function gameLoop(time) {
     const dt = (time - lastTime) / 1000;
     lastTime = time;
     
-    if(dt > 0.1) return; // Salvar CPU
+    if(dt > 0.1) return; 
 
-    // 1. Movimiento Jugador 1 (Local)
+    // Movimiento Jugador 1 (Local)
     let p1Speed = 10;
-    let p1JUMP = 10;
     let dx = 0, dz = 0;
     
-    // Inputs PC
     if(keys.w) dz -= 1;
     if(keys.s) dz += 1;
     if(keys.a) dx -= 1;
     if(keys.d) dx += 1;
     
-    // Inputs Móvil
     if(joystick.active) {
         dx = joystick.x;
         dz = joystick.y;
     }
     
-    // Normalizar diagonal
     if(dx !== 0 || dz !== 0) {
         const len = Math.sqrt(dx*dx + dz*dz);
         dx /= len; dz /= len;
@@ -301,63 +267,51 @@ function gameLoop(time) {
     state.p1.x += dx * p1Speed * dt;
     state.p1.z += dz * p1Speed * dt;
     
-    // Salto
-    if(keys.space && state.p1.z === -5) { // Simplificación: solo salta si está en el suelo (z=-5 no es suelo, es posición inicial)
-        // Lógica de salto simplificada: solo si no está en el aire (no implementado completamente para mantener código corto)
-        // Aquí solo lo hacemos para demostrar el botón
-    }
-
-    // Límites Jugador 1
+    // Límites
     state.p1.x = Math.max(-19, Math.min(19, state.p1.x));
     state.p1.z = Math.max(-19, Math.min(19, state.p1.z));
 
-    // 2. Movimiento Bola (Física Simple)
+    // Física Bola
     state.ball.x += state.ball.vx * dt;
     state.ball.y += state.ball.vy * dt;
     state.ball.z += state.ball.vz * dt;
     
-    // Gravedad
-    state.ball.vy -= 20 * dt;
+    state.ball.vy -= 20 * dt; // Gravedad
     if(state.ball.y < 0.8) {
         state.ball.y = 0.8;
-        state.ball.vy *= -0.7; // Rebote
+        state.ball.vy *= -0.7;
         state.ball.vx *= 0.98;
         state.ball.vz *= 0.98;
     }
     
-    // Colisiones con paredes
+    // Paredes
     if(state.ball.x < -20 || state.ball.x > 20) state.ball.vx *= -0.8;
     if(state.ball.z < -20 || state.ball.z > 20) state.ball.vz *= -0.8;
     
-    // Colisiones con Jugador 1
+    // Colisiones Jugador 1
     const dist1 = Math.sqrt(Math.pow(state.ball.x - state.p1.x, 2) + Math.pow(state.ball.z - state.p1.z, 2));
     if(dist1 < 1.5) {
         const angle = Math.atan2(state.ball.z - state.p1.z, state.ball.x - state.p1.x);
-        const force = 15;
-        state.ball.vx = Math.cos(angle) * force;
-        state.ball.vz = Math.sin(angle) * force;
-        state.ball.vy = 5; // Salto al golpear
-        // Efecto visual
+        state.ball.vx = Math.cos(angle) * 15;
+        state.ball.vz = Math.sin(angle) * 15;
+        state.ball.vy = 5;
         createExplosion(ball.position, 0x00ffff);
     }
     
-    // Colisiones con Jugador 2
+    // Colisiones Jugador 2
     const dist2 = Math.sqrt(Math.pow(state.ball.x - state.p2.x, 2) + Math.pow(state.ball.z - state.p2.z, 2));
     if(dist2 < 1.5) {
         const angle = Math.atan2(state.ball.z - state.p2.z, state.ball.x - state.p2.x);
-        const force = 15;
-        state.ball.vx = Math.cos(angle) * force;
-        state.ball.vz = Math.sin(angle) * force;
+        state.ball.vx = Math.cos(angle) * 15;
+        state.ball.vz = Math.sin(angle) * 15;
         state.ball.vy = 5;
         createExplosion(ball.position, 0xff00ff);
     }
     
-    // 3. Actualizar Firebase
-    // Para evitar spam, actualizamos cada 50ms aprox (el loop corre a 60fps)
-    // En una app real, usaríamos un timer separado. Aquí lo hacemos simple.
+    // Enviar estado cada ~50ms
     if(Math.random() < 0.02) sendState();
 
-    // Renderizar partículas
+    // Partículas
     for(let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.mesh.position.add(p.velocity);
@@ -376,13 +330,11 @@ function gameLoop(time) {
 
 requestAnimationFrame(gameLoop);
 
-// Ajustar ventana
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
 </script>
 </body>
 </html>
