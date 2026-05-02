@@ -37,14 +37,14 @@
     <div class="action-btn" id="jumpBtn">SALTAR</div>
 </div>
 
-<!-- LIBRERÍAS CORREGIDAS (Versión 8 Compatibility) -->
+<!-- LIBRERÍAS (Versión 8 Compatibility) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
 <script>
 // ============================================================================
-// 1. CONFIGURACIÓN DE FIREBASE (TUS CLAVES)
+// 1. CONFIGURACIÓN DE FIREBASE
 // ============================================================================
 const firebaseConfig = {
     apiKey: "AIzaSyC6MnO-3usInYc8syx-hhDnasIUG8fQuWQ",
@@ -57,18 +57,16 @@ const firebaseConfig = {
     measurementId: "G-69540F16XJ"
 };
 
-// Inicializar Firebase
 let db;
 try {
-    // Versión 8 usa 'firebase' global directamente
     firebase.initializeApp(firebaseConfig);
     db = firebase.database();
     document.getElementById('loading').style.display = 'none';
-    document.getElementById('score-board').innerText = "¡Conectado! Esperando al amigo...";
-    console.log("✅ Firebase conectado correctamente");
+    document.getElementById('score-board').innerText = "✅ Conectado! Juega con tu amigo.";
+    console.log("✅ Firebase conectado");
 } catch (e) {
     console.error("❌ Error Firebase:", e);
-    document.getElementById('loading').innerText = "Error: Verifica la consola (F12)";
+    document.getElementById('loading').innerText = "Error: Revisa la consola (F12)";
     document.getElementById('loading').style.backgroundColor = "red";
 }
 
@@ -96,10 +94,9 @@ dirLight.position.set(10, 20, 10);
 dirLight.castShadow = true;
 scene.add(dirLight);
 
-// Suelo (Grid Neon)
+// Suelo
 const gridHelper = new THREE.GridHelper(40, 40, 0x00ffff, 0x222222);
 scene.add(gridHelper);
-
 const floorGeo = new THREE.PlaneGeometry(40, 40);
 const floorMat = new THREE.MeshStandardMaterial({ color: 0x050510, roughness: 0.8 });
 const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -107,7 +104,7 @@ floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// Muros (Arena cerrada)
+// Muros
 const wallGeo = new THREE.BoxGeometry(42, 1, 1);
 const wallMat = new THREE.MeshStandardMaterial({ color: 0xff00ff, emissive: 0x550055, emissiveIntensity: 0.8 });
 const walls = [];
@@ -116,10 +113,10 @@ walls.push(new THREE.Mesh(wallGeo, wallMat)); walls.position.set(0, 0.5, 21); sc
 walls.push(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 42), wallMat)); walls.position.set(-21, 0.5, 0); scene.add(walls);
 walls.push(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 42), wallMat)); walls.position.set(21, 0.5, 0); scene.add(walls);
 
-// Jugadores (Naves)
+// Jugadores
 const playerGeo = new THREE.BoxGeometry(1, 0.5, 1.5);
-const p1Mat = new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x00ffff, emissiveIntensity: 0.5 }); // Cyan
-const p2Mat = new THREE.MeshStandardMaterial({ color: 0xff00ff, emissive: 0xff00ff, emissiveIntensity: 0.5 }); // Magenta
+const p1Mat = new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x00ffff, emissiveIntensity: 0.5 });
+const p2Mat = new THREE.MeshStandardMaterial({ color: 0xff00ff, emissive: 0xff00ff, emissiveIntensity: 0.5 });
 
 const player1 = new THREE.Mesh(playerGeo, p1Mat);
 player1.position.set(-5, 0.25, -5);
@@ -158,7 +155,7 @@ function createExplosion(position, color) {
 }
 
 // ============================================================================
-// 3. LÓGICA DEL JUEGO Y FÍSICAS
+// 3. LÓGICA DEL JUEGO
 // ============================================================================
 const state = {
     p1: { x: -5, z: -5 },
@@ -170,7 +167,7 @@ const keys = { w: false, a: false, s: false, d: false, space: false };
 const joystick = { x: 0, y: 0, active: false };
 let lastTime = 0;
 
-// Inputs
+// Inputs Teclado
 window.addEventListener('keydown', e => {
     if(e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = true;
     if(e.code === 'Space') keys.space = true;
@@ -212,12 +209,11 @@ jumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys.space =
 jumpBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys.space = false; });
 
 // ============================================================================
-// 4. SINCRONIZACIÓN FIREBASE (Versión 8)
+// 4. SINCRONIZACIÓN FIREBASE
 // ============================================================================
 const gameRef = db.ref('gameState');
 
 function sendState() {
-    // Solo enviamos si los datos cambiaron significativamente para no saturar
     gameRef.update({
         p1: { x: state.p1.x, z: state.p1.z },
         p2: { x: state.p2.x, z: state.p2.z },
@@ -225,24 +221,24 @@ function sendState() {
     });
 }
 
-// Escuchar cambios (Versión 8 usa .on directamente)
 gameRef.on('value', (snapshot) => {
     const data = snapshot.val();
     if(data) {
-        if(data.p1) player1.position.set(data.p1.x, 0.25, data.p1.z);
-        if(data.p2) player2.position.set(data.p2.x, 0.25, data.p2.z);
-        if(data.ball) {
+        if(data.p1 && data.p1.x !== undefined) player1.position.set(data.p1.x, 0.25, data.p1.z);
+        if(data.p2 && data.p2.x !== undefined) player2.position.set(data.p2.x, 0.25, data.p2.z);
+        if(data.ball && data.ball.x !== undefined) {
             ball.position.set(data.ball.x, data.ball.y, data.ball.z);
         }
     }
 });
 
-// Iniciar ciclo de juego
+// ============================================================================
+// 5. BUCLE PRINCIPAL
+// ============================================================================
 function gameLoop(time) {
     requestAnimationFrame(gameLoop);
     const dt = (time - lastTime) / 1000;
     lastTime = time;
-    
     if(dt > 0.1) return; 
 
     // Movimiento Jugador 1 (Local)
@@ -267,7 +263,7 @@ function gameLoop(time) {
     state.p1.x += dx * p1Speed * dt;
     state.p1.z += dz * p1Speed * dt;
     
-    // Límites
+    // Límites Jugador 1
     state.p1.x = Math.max(-19, Math.min(19, state.p1.x));
     state.p1.z = Math.max(-19, Math.min(19, state.p1.z));
 
@@ -284,7 +280,7 @@ function gameLoop(time) {
         state.ball.vz *= 0.98;
     }
     
-    // Paredes
+    // Paredes Bola
     if(state.ball.x < -20 || state.ball.x > 20) state.ball.vx *= -0.8;
     if(state.ball.z < -20 || state.ball.z > 20) state.ball.vz *= -0.8;
     
@@ -308,10 +304,10 @@ function gameLoop(time) {
         createExplosion(ball.position, 0xff00ff);
     }
     
-    // Enviar estado cada ~50ms
+    // Enviar estado a Firebase (con un pequeño retraso para no saturar)
     if(Math.random() < 0.02) sendState();
 
-    // Partículas
+    // Actualizar partículas
     for(let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.mesh.position.add(p.velocity);
@@ -328,8 +324,10 @@ function gameLoop(time) {
     renderer.render(scene, camera);
 }
 
+// Iniciar el bucle del juego
 requestAnimationFrame(gameLoop);
 
+// Ajustar pantalla al cambiar tamaño de ventana
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
